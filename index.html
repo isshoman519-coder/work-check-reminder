@@ -40,7 +40,7 @@ h1{font-size:27px;margin:0 0 8px;letter-spacing:-.04em}
 .timer-metric .label{margin:0;font-weight:750}
 .countdown{font-size:clamp(13px,4.3vw,19px);font-weight:850;color:#bfdbfe;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .deadline{color:#fcd68a}
-.metric-time{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;min-height:1.2em}
+.metric-time{font-size:13px;color:var(--red);font-weight:750;font-variant-numeric:tabular-nums;min-height:1.2em}
 button{width:100%;border:0;border-radius:15px;padding:16px;margin-top:10px;font-size:17px;font-weight:850;color:#fff;background:var(--blue)}
 button.secondary{background:#334155}button.ghost{background:transparent;color:#cbd5e1;border:1px solid #475569}
 #st{margin-top:14px;min-height:38px;color:#cbd5e1;font-size:13px;line-height:1.5;word-break:break-word}
@@ -200,7 +200,7 @@ function renderTimer(){
   $('nextTime').textContent=next?timerClock.format(next):'--:--:--';
   $('countdown').textContent=next?remaining(Math.ceil((next-now)/1000)):
     syncFailed?'—':current?.mode==='stopped'?'알림 중지됨':current?.active?'알림 상태 확인 중':'예약 없음';
-  $('deadlineTime').textContent=deadline?timerClock.format(deadline):'';
+  $('deadlineTime').textContent=deadline?timerClock.format(deadline)+'까지':'';
   $('deadlineCountdown').textContent=!deadline?'—':deadline>now
     ? remaining(Math.floor((deadline-now)/1000)) : '1시간 기준 지남';
 }
