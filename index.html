@@ -29,10 +29,18 @@ h1{font-size:27px;margin:0 0 8px;letter-spacing:-.04em}
 .section{margin-top:20px;background:var(--card2);border-radius:20px;padding:18px;border:1px solid rgba(255,255,255,.05)}
 .label{font-size:13px;color:var(--mut);margin-bottom:7px}
 .code{font-size:27px;letter-spacing:.1em;font-weight:900;text-align:center;padding:13px 5px;user-select:all}
-.next{text-align:center}.nextTime{font-size:46px;font-weight:900;letter-spacing:-.04em;margin-top:2px}
-.countdown{margin-top:4px;font-size:23px;font-weight:800;color:#bfdbfe;font-variant-numeric:tabular-nums}
-.badge{display:inline-flex;margin-top:10px;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:800}
-.badge.active{background:rgba(74,222,128,.12);color:#86efac}.badge.idle{background:rgba(148,163,184,.12);color:#cbd5e1}
+.pairing{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;padding:8px 12px;border-radius:12px}
+.pairing .label{margin:0}
+.pairing .code{font-size:21px;padding:0;overflow-wrap:anywhere}
+.pairing .platform{width:100%;margin:0;text-align:left;font-size:11px}
+.next{text-align:center;margin-top:12px;padding:14px 10px}
+.nextTime{font-size:clamp(27px,10vw,46px);font-weight:900;line-height:1.1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.timer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.timer-metric{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;background:var(--card2);border:1px solid rgba(255,255,255,.05);border-radius:15px;padding:11px 4px;min-width:0}
+.timer-metric .label{margin:0;font-weight:750}
+.countdown{font-size:clamp(13px,4.3vw,19px);font-weight:850;color:#bfdbfe;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.deadline{color:#fcd68a}
+.metric-time{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;min-height:1.2em}
 button{width:100%;border:0;border-radius:15px;padding:16px;margin-top:10px;font-size:17px;font-weight:850;color:#fff;background:var(--blue)}
 button.secondary{background:#334155}button.ghost{background:transparent;color:#cbd5e1;border:1px solid #475569}
 #st{margin-top:14px;min-height:38px;color:#cbd5e1;font-size:13px;line-height:1.5;word-break:break-word}
@@ -44,20 +52,28 @@ button.secondary{background:#334155}button.ghost{background:transparent;color:#c
 <body>
 <div class="wrap"><div class="card">
   <h1>⏱ 근무확인 알리미</h1>
-  <div class="desc">PC에서 근무확인 버튼을 누르면 자동으로 50분 뒤 휴대폰 알림을 예약합니다.</div>
+  <div class="desc">PC에서 근무확인 버튼을 누르면 설정한 시간에 휴대폰 알림을 예약합니다.</div>
 
-  <div class="section">
+  <div class="section pairing">
     <div class="label">PC 확장프로그램 페어링 코드</div>
     <div id="code" class="code">----</div>
     <div id="platform" class="platform"></div>
   </div>
 
   <div class="section next">
-    <div class="label">다음 근무확인 알림</div>
-    <div id="nextTime" class="nextTime">--:--</div>
-    <div id="countdown" class="countdown">예약 없음</div>
-    <div id="badge" class="badge idle">대기 중</div>
-    <div id="sync" class="sync"></div>
+    <div class="label">다음 알림 시각</div>
+    <div id="nextTime" class="nextTime">--:--:--</div>
+  </div>
+  <div class="timer-grid">
+    <div class="timer-metric">
+      <div class="label">다음 알림까지</div>
+      <div id="countdown" class="countdown">—</div>
+    </div>
+    <div class="timer-metric">
+      <div class="label">근무확인까지</div>
+      <div id="deadlineCountdown" class="countdown deadline">—</div>
+      <div id="deadlineTime" class="metric-time"></div>
+    </div>
   </div>
 
   <button id="enable">🔔 이 휴대폰 알림 등록</button>
@@ -96,6 +112,7 @@ button.secondary{background:#334155}button.ghost{background:transparent;color:#c
   </div>
 
   <div id="st">서버 상태 확인 중...</div>
+  <div id="sync" class="sync"></div>
 </div></div>
 
 <script>
@@ -163,14 +180,29 @@ async function refreshStatus(){
   catch(e){if(requestEpoch===epoch){syncFailed=true;renderTimer();$('sync').textContent='상태 갱신 실패';$('st').textContent='상태 조회 실패: '+e.message;}}
   finally{statusPending=false;}
 }
+const timerClock=new Intl.DateTimeFormat('ko-KR',{
+  hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+});
+function remaining(seconds){
+  const hours=Math.floor(seconds/3600);
+  const minutes=Math.floor(seconds%3600/60);
+  const rest=String(seconds%60).padStart(2,'0');
+  return (hours?hours+'시간 ':'')+minutes+'분 '+rest+'초 남음';
+}
 function renderTimer(){
-  if(syncFailed){$('countdown').textContent='서버 상태 확인 필요';$('badge').textContent='연결 확인 필요';$('badge').className='badge idle';$('nextTime').textContent='--:--';return;}
-  if(!current?.active){$('nextTime').textContent='--:--';$('countdown').textContent=current?.mode==='stopped'?'알림 중지됨':'예약 없음';$('badge').textContent=current?.mode==='stopped'?'퇴근 · 중지':'대기 중';$('badge').className='badge idle';return;}
-  const t=new Date(current.first);$('nextTime').textContent=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
-  const left=current.first-(Date.now()+serverOffset);
-  if(left<=0) $('countdown').textContent='알림 발송 확인 중';
-  else{const sec=Math.ceil(left/1000),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;$('countdown').textContent=(h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+' 남음';}
-  $('badge').textContent='예약 진행 중';$('badge').className='badge active';
+  const now=Date.now()+serverOffset;
+  const next=!syncFailed&&current?.active
+    ? (current.times?.find(at=>Number.isFinite(at)&&at>=now)??(current.first>=now?current.first:0))
+    : 0;
+  const deadline=!syncFailed&&current?.phoneRegistered&&
+    (current.active||current.mode==='completed')&&Number.isFinite(current.workCheckDueAt)
+      ? current.workCheckDueAt : 0;
+  $('nextTime').textContent=next?timerClock.format(next):'--:--:--';
+  $('countdown').textContent=next?remaining(Math.ceil((next-now)/1000)):
+    syncFailed?'—':current?.mode==='stopped'?'알림 중지됨':current?.active?'알림 상태 확인 중':'예약 없음';
+  $('deadlineTime').textContent=deadline?timerClock.format(deadline):'';
+  $('deadlineCountdown').textContent=!deadline?'—':deadline>now
+    ? remaining(Math.floor((deadline-now)/1000)) : '1시간 기준 지남';
 }
 async function mutate(action){
   if(mutationPending) return;
